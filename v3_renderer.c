@@ -10,6 +10,28 @@
 #define MAXVERTS_INFACE 30
 #define EPSILON 1e-6
 
+void raw_mode_off(void);
+void raw_mode_on(void);
+float mincoord(float list[][3], int size, int coord);
+float maxcoord(float list[][3], int size, int coord);
+float dot_product(float v1[3], float v2[3]);
+void cross_product(float v1[3], float v2[3], float crossprod[3]);
+int formtriangle(float vertices[][3], float triangle_list[][MAXPTS_INFACE][3], int triangle_no, int size);
+void save_to_trilist(float vertices[][3], int tri_no, float trilist[][3][3]);
+void convert_to_lines(float faces_vertices_list[3][3], float linelist[][6], int line_no);
+int displayed_lines(float displaying_faces[][3], float actual_lines[][6], int line_no, int n_vertices);
+void transform(float matrix[3][3], float vector[3]);
+void rotation(char axis, float angle, float vector[3], float centercoords[3]);
+void zoom(float vector[3], float scale, float centercoords[3]);
+void move(float vector[3], char dirn, int amt);
+int inside_grid(int x, int y);
+void savetoGrid(int grid[100][150], int y_coord_no, int x_coord_no);
+void FindTolerance(float tolerance[100][150], float lighting_normal[], float lighting_vector[], int x, int y);
+void drawLineGeneralized(int x0, int y0, float z0, int x1, int y1, float z1, int grid[100][150], float minzcoord[100][150], float tolerance[100][150]);
+void plotLines(int grid[100][150], int brightness[100][150]);
+int lighting(float lighting_vector[], float lighting_normal[]);
+void compute_lighting_normal(float vertices[][3], float normal[3]);
+
 struct termios orig;
 
 void raw_mode_off(void) {
@@ -310,8 +332,18 @@ void savetoGrid(int grid[100][150], int y_coord_no, int x_coord_no) {
         grid[y_coord_no][x_coord_no] = 1;
 }
 
+void FindTolerance(float tolerance[100][150], float lighting_normal[], float lighting_vector[], int x, int y) {
+	float cos = fabsf(dot_product(lighting_normal, lighting_vector));
+	float theta = acos(cos);
+
+	theta /= 2;
+
+	tolerance[y][x] = 10*sin(theta);
+	return;
+}
+
 // Generalized Bressenham's Line Algorithm for all octants, and saves one lines' coordinates list in grid[][].
-void drawLineGeneralized(int x0, int y0, float z0, int x1, int y1, float z1, int grid[100][150], float minzcoord[100][150]) {
+void drawLineGeneralized(int x0, int y0, float z0, int x1, int y1, float z1, int grid[100][150], float minzcoord[100][150], float tolerance[100][150]) {
         int dx = abs(x1 - x0);
         int dy = abs(y1 - y0);
 
@@ -328,7 +360,7 @@ void drawLineGeneralized(int x0, int y0, float z0, int x1, int y1, float z1, int
         while (1) {
                 z = (total_steps == 0) ? z0 : z0 + (z1 - z0) * step/total_steps;
 
-                if (inside_grid(x0, y0) && z <= minzcoord[y0][x0]+5) { //this step wont look good on shapes with very closeby parallel faces. But should be okay for most other shapes
+                if (inside_grid(x0, y0) && z <= minzcoord[y0][x0]+tolerance[y0][x0]) { //this step wont look good on shapes with very closeby parallel faces. But should be okay for most other shapes
                         savetoGrid(grid, y0, x0);
                 }
 
@@ -408,6 +440,7 @@ int main() {
 	float light_vector[3] = {0, 0, 1};
 	float lighting_normal[3];
 	int brightgrid[100][150] = {0};
+	float tolerance[100][150];
 
 	for (int i = 0; i < 100; i++) {
 	    	for (int j = 0; j < 150; j++) {
@@ -449,6 +482,7 @@ int main() {
 			float z = triangle_list[0][i][2];
 
 			if(z < minzcoord[y][x]) {
+				FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 				minzcoord[y][x] = z;
 				grid[y][x] = 2;
 				brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -486,7 +520,7 @@ int main() {
 		yEnd = (int)roundf(actual_lines[i][4]);
 		float zStart = actual_lines[i][2];
 		float zEnd = actual_lines[i][5];
-                drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+                drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
         }
 
 	printf("\033[H\033[2J\033[3J");
@@ -584,6 +618,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -624,7 +659,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 's') {
@@ -681,6 +716,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -722,7 +758,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 'a') {
@@ -779,6 +815,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -819,7 +856,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 'd') {
@@ -876,6 +913,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -916,7 +954,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 'q') {
@@ -973,6 +1011,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1013,7 +1052,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 'e') {
@@ -1070,6 +1109,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1111,7 +1151,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		}
@@ -1168,6 +1208,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1209,7 +1250,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == '-') {
@@ -1264,6 +1305,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1304,7 +1346,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		}
@@ -1368,6 +1410,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1408,7 +1451,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 'i') {
@@ -1470,6 +1513,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1510,7 +1554,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 'j') {
@@ -1572,6 +1616,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1612,7 +1657,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		} else if(option == 'l') {
@@ -1674,6 +1719,7 @@ int main() {
 					float z = triangle_list[0][j][2];
 
 					if(z < minzcoord[y][x]) {
+						FindTolerance(tolerance, lighting_normal, light_vector, x, y);
 						minzcoord[y][x] = z;
 						grid[y][x] = 2;
 						brightgrid[y][x] = lighting(light_vector, lighting_normal);
@@ -1714,7 +1760,7 @@ int main() {
 				yEnd = (int)roundf(actual_lines[i][4]);
 				float zStart = actual_lines[i][2];
 				float zEnd = actual_lines[i][5];
-				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord);
+				drawLineGeneralized(xStart, yStart, zStart, xEnd, yEnd, zEnd, grid, minzcoord, tolerance);
 			}
 			plotLines(grid, brightgrid);
 		}
