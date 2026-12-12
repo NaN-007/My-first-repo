@@ -360,7 +360,7 @@ void drawLineGeneralized(int x0, int y0, float z0, int x1, int y1, float z1, int
         while (1) {
                 z = (total_steps == 0) ? z0 : z0 + (z1 - z0) * step/total_steps;
 
-                if (inside_grid(x0, y0) && z <= minzcoord[y0][x0]+tolerance[y0][x0]) { //this step wont look good on shapes with very closeby parallel faces. But should be okay for most other shapes
+                if (inside_grid(x0, y0) && z <= minzcoord[y0][x0]+tolerance[y0][x0]) { 
                         savetoGrid(grid, y0, x0);
                 }
 
