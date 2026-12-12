@@ -88,8 +88,7 @@ Swap `shark.obj` for any file in `models/`.
 ## Images
 
 ![gem](Images/Screenshot%202026-10-25%20232352.png)
-![steloct](Images/Screenshot%202026-10-25%20213658.png)
-![img](Images/Screenshot%202026-10-25%20213933.png)
+![steloct](Images/Screenshot%202026-12-13%20001048.png)
 ![cube](Images/Screenshot%202026-10-25%20172615.png)
 
 ## Ideas for later
